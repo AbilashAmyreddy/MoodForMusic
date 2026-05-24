@@ -51,12 +51,6 @@ Why this matters:
 - Simple, dark, responsive UI built around the webcam view and music table.
 - Project description block to fill the left panel and keep the page balanced.
 
-## Preview
-
-<p align="center">
-  <img src="Screenshot%20(213).png" alt="MusicForMood UI preview" width="100%">
-</p>
-
 *Main MusicForMood screen with the webcam feed, detected emotion, playback buttons, and music recommendations.*
 
 ## Setup
