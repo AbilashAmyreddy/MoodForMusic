@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MusicForMood</title>
+
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+  
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;800&display=swap" rel="stylesheet">
+  
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+
+<body>
+  <main class="app-shell container-fluid">
+    <header class="topbar">
+      <h1 class="header-title">MusicForMood</h1>
+    </header>
+
+    <section class="workspace-grid">
+      <article class="panel-card camera-panel">
+        <div class="panel-head">
+          <div>
+            <p class="eyebrow mb-1">Emotion detection first</p>
+            <h2 class="section-title mb-0">Live Feed</h2>
+          </div>
+          <span class="panel-badge">Webcam</span>
+        </div>
+        <div class="video-container">
+          <img id="bg" src="{{ url_for('video_feed') }}" alt="Video Feed">
+        </div>
+        <div class="status-strip">
+          <span class="panel-badge">Current emotion</span>
+          <span id="currentEmotionBadge" class="current-emotion">Recognising...</span>
+        </div>
+        <div class="project-copy panel-card-inner">
+          <p class="project-copy-kicker">What this does</p>
+          <h3>Emotion-aware music that reacts to your face in real time.</h3>
+          <p>
+            The camera detects facial emotion, locks the result for the current session, and
+            matches it to a curated playlist so the right mood is always one click away.
+          </p>
+          <p>
+            Use the buttons on the right to launch Spotify or YouTube playback, or retry the
+            recognition if you want a fresh scan. The interface is tuned to keep the core action
+            visible without crowding the camera feed.
+          </p>
+        </div>
+      </article>
+
+      <aside class="panel-card music-panel">
+        <div class="panel-head">
+          <div>
+            <p class="eyebrow mb-1">Playback actions</p>
+            <h2 class="section-title mb-0">Matching Music</h2>
+          </div>
+          <span class="panel-badge">Auto-updates after recognition</span>
+        </div>
+        <div class="action-panel action-panel-sidebar action-panel-top" id="actionPanel">
+          <div class="play-option-grid">
+            <button type="button" class="action-btn primary action-btn-brand spotify-btn" id="spotifyBtn" disabled>
+              <span class="action-icon"><i class="fa-brands fa-spotify" aria-hidden="true"></i></span>
+              <span class="action-copy">
+                <span class="action-label">Spotify</span>
+                <span class="action-note">Play the detected mood</span>
+              </span>
+            </button>
+            <button type="button" class="action-btn secondary action-btn-brand youtube-btn" id="youtubeBtn" disabled>
+              <span class="action-icon"><i class="fa-brands fa-youtube" aria-hidden="true"></i></span>
+              <span class="action-copy">
+                <span class="action-label">YouTube</span>
+                <span class="action-note">Open the matching music</span>
+              </span>
+            </button>
+          </div>
+          <button type="button" class="action-btn ghost action-btn-retry" id="retryBtn">
+            <span class="action-icon retry-icon"><i class="fa-solid fa-rotate-right" aria-hidden="true"></i></span>
+            <span class="action-copy action-copy-retry">
+              <span class="action-label">Retry recognition</span>
+              <span class="action-note">Scan your face again</span>
+            </span>
+          </button>
+        </div>
+        <div class="table-container music-table" id="ResultArea">
+          <div class="empty-state">
+            Recognising the emotion...
+          </div>
+        </div>
+      </aside>
+    </section>
+  </main>
+
+  <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+
+  <script>
+    var previousEmotionIndex = null;
+    var recognitionLocked = false;
+
+    function setActionState(locked) {
+      recognitionLocked = locked;
+      $('#spotifyBtn').prop('disabled', !locked);
+      $('#youtubeBtn').prop('disabled', !locked);
+    }
+
+    function openActionRoute(platform) {
+      if (!recognitionLocked) return;
+      window.open('/play/' + platform, '_blank', 'noopener');
+    }
+
+    setInterval(function() {
+      $.getJSON('/emotion', function(em) {
+        if (!em) return;
+        if (!em.ready) {
+          $('#currentEmotionBadge').text('Recognising the emotion');
+          setActionState(false);
+          return;
+        }
+        if (em.label === 'Unknown') {
+          $('#currentEmotionBadge').text('Recognising the emotion');
+          setActionState(false);
+          return;
+        }
+        $('#currentEmotionBadge').text(em.label + ' locked');
+        setActionState(true);
+        if (previousEmotionIndex === null) previousEmotionIndex = em.index;
+        if (em.index !== previousEmotionIndex) {
+          previousEmotionIndex = em.index;
+        }
+      });
+    }, 600);
+
+    setInterval(function() {
+      $.getJSON('/t', function(data) {
+        if (!data || data.length === 0) {
+          $('#ResultArea').html('<div class="empty-state">Recognising the emotion...</div>');
+          return;
+        }
+        CreateHtmlTable(data);
+      });
+    }, 1000);
+
+    $('#spotifyBtn').on('click', function() {
+      openActionRoute('spotify');
+    });
+
+    $('#youtubeBtn').on('click', function() {
+      openActionRoute('youtube');
+    });
+
+    $('#retryBtn').on('click', function() {
+      fetch('/retry', { method: 'POST' })
+        .then(function() {
+          previousEmotionIndex = null;
+          setActionState(false);
+          $('#currentEmotionBadge').text('Recognising...');
+          $('#ResultArea').html('<div class="empty-state">Recognising the emotion...</div>');
+        });
+    });
+
+    function CreateHtmlTable(data) {
+      $("#ResultArea").empty();
+      var table = $("<table class='table table-borderless table-hover music-table-layout'></table>").appendTo("#ResultArea");
+      $("<thead><tr><th>Track</th><th>Album</th><th>Artist</th></tr></thead>").appendTo(table);
+      var tbody = $("<tbody></tbody>").appendTo(table);
+
+      $.each(data, function(i, value) {
+        var row = $("<tr></tr>").appendTo(tbody);
+        $("<td class='song-name'></td>").text(value.Name).appendTo(row);
+        $("<td></td>").text(value.Album).appendTo(row);
+        $("<td></td>").text(value.Artist).appendTo(row);
+      });
+    }
+  </script>
+</body>
+</html>

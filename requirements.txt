@@ -1,0 +1,7 @@
+Flask
+spotipy
+pandas
+opencv-python
+numpy
+Pillow
+tensorflow  
